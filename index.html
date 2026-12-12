@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c3d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="选股体检">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>选股体检</title>
+<style>
+:root{--bg:#f6f5f0;--card:#fff;--ink:#1f2420;--mut:#6b716c;--line:#e4e2da;--g:#1c3d2e;--ok:#1d6b38;--okb:#e2f1e6;--bad:#a3261a;--badb:#fbe3df;--warn:#8a5a00;--warnb:#fff0d2;--man:#2a4a9a;--manb:#e6ecfb}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+header{background:var(--g);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:17px}header small{opacity:.75}
+main{padding:10px 12px;max-width:760px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+h2{font-size:16px;margin:16px 0 6px}
+.mut{color:var(--mut);font-size:13px}
+.tag{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12.5px;margin:0 4px 2px 0;white-space:nowrap}
+.通过{background:var(--okb);color:var(--ok)}.不通过{background:var(--badb);color:var(--bad)}.警示{background:var(--warnb);color:var(--warn)}
+.未知{background:#ececec;color:#555}.人工{background:var(--manb);color:var(--man)}.中性{background:#f0f0ec;color:#666}
+.big{font-size:22px;font-weight:700;padding:3px 14px}
+.alert{background:var(--badb);color:var(--bad);border-color:#f2c3bb;font-weight:600}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:0;background:none;padding:9px 0 8px;font-size:12.5px;color:var(--mut)}
+nav button.on{color:var(--g);font-weight:700}
+nav button span{display:block;font-size:18px;line-height:1.1}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.stock{border-bottom:1px solid var(--line);padding:9px 0}
+.stock:last-child{border:0}
+.stock summary{list-style:none;cursor:pointer}.stock summary::-webkit-details-marker{display:none}
+.gate{margin:6px 0;font-size:13.5px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.wrap{overflow-x:auto}
+input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%;background:#fff}
+button.main{width:100%;padding:12px;border:0;border-radius:10px;background:var(--g);color:#fff;font-size:16px;margin-top:10px}
+#lock{max-width:380px;margin:12vh auto;padding:0 16px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 12px;font-size:13px;white-space:nowrap}
+.chips button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div id="lock">
+  <div style="text-align:center"><img src="icons/icon-192.png" width="72" height="72" style="border-radius:16px" alt=""><h2 style="font-size:20px">选股体检</h2>
+  <div class="mut">数据已加密，只在这台手机上用你的密码解密</div></div>
+  <div class="card">
+    <input id="pw" type="password" placeholder="输入密码" autocomplete="current-password">
+    <label class="mut" style="display:block;margin-top:8px"><input type="checkbox" id="remember" style="width:auto"> 在这台手机上记住密码</label>
+    <button class="main" id="go">解锁</button>
+    <div id="msg" class="mut" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header><div><b>选股体检</b><br><small id="sub"></small></div><button id="lockbtn" style="background:none;border:1px solid #ffffff66;color:#fff;border-radius:8px;padding:4px 10px">锁定</button></header>
+  <main id="view"></main>
+  <nav>
+    <button data-t="home" class="on"><span>◎</span>大盘</button>
+    <button data-t="ready"><span>★</span>备选</button>
+    <button data-t="all"><span>☰</span>体检</button>
+    <button data-t="replay"><span>↺</span>回放</button>
+    <button data-t="more"><span>…</span>规则</button>
+  </nav>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = x => (x === null || x === undefined ? "" : String(x)).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+let D = null, tab = "home", filt = "全部", q = "";
+
+async function decrypt(enc, pw) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name: "PBKDF2", salt: b64(enc.salt), iterations: enc.iter, hash: "SHA-256"},
+    base, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(enc.iv)}, key, b64(enc.ct));
+  if (!enc.gz) return JSON.parse(new TextDecoder().decode(pt));
+  const ds = new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream("gzip")));
+  return JSON.parse(await ds.text());
+}
+
+async function unlock(pw, silent) {
+  $("#msg").textContent = "解密中…";
+  try {
+    const r = await fetch("data.enc.json?t=" + Date.now(), {cache: "no-store"}).catch(() => fetch("data.enc.json"));
+    const enc = await r.json();
+    D = await decrypt(enc, pw);
+    D._更新 = enc["更新"];
+    if ($("#remember").checked || silent) localStorage.setItem("pw", pw);
+    $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden");
+    render();
+  } catch (e) {
+    $("#msg").textContent = silent ? "" : "密码不对，或者数据还没下载下来（第一次打开需要联网）";
+    if (silent) localStorage.removeItem("pw");
+  }
+}
+
+const tagc = r => `<span class="tag ${esc(r)}">${esc(r)}</span>`;
+const verdictCls = v => ({"进入人工深研": "通过", "待补数据": "未知", "不给买点": "不通过"}[v] || "中性");
+
+function banners(t) {
+  const out = [], ns = t["新闻来源"] || {};
+  const miss = (ns["Google(未核实)"] || 0) + (ns["无"] || 0);
+  if (miss) out.push(`⚠ 新闻未核实：Yahoo 新闻取不到 ${miss} 只（${ns["Google(未核实)"] || 0} 只用 Google 新闻标题代替，${ns["无"] || 0} 只没有新闻）。没扫到 ≠ 没有利空。`);
+  if ((t["历史市盈率取到"] || 0) === 0) out.push("⚠ 估值第一把尺（自身 5 年市盈率）取不到：按“只剩两把，两把都要便宜”判断。");
+  if (t["大盘"] && t["大盘"]["数据不新鲜"] && t["大盘"]["数据不新鲜"].length) out.push("⚠ 数据不新鲜：" + t["大盘"]["数据不新鲜"].join("、"));
+  return out.map(m => `<div class="card alert">${esc(m)}</div>`).join("");
+}
+
+function home() {
+  const t = D["体检"]; if (!t) return "<div class='card'>还没有体检结果</div>";
+  const m = t["大盘"], env = m["环境"], cls = {"进攻": "通过", "中性": "中性", "防守": "不通过"}[env];
+  let h = banners(t);
+  h += `<div class="card"><div class="row"><div><div class="mut">大盘环境（数据日 ${esc(t["数据日"])}）</div><span class="tag big ${cls}">${esc(env)}</span></div>
+        <div style="text-align:right">${m["恐慌"] ? '<span class="tag big 不通过">恐慌门亮灯</span>' : '<span class="tag 中性">恐慌门未亮</span>'}</div></div>`;
+  const rz = m["环境理由"];
+  h += `<div class="gate">防守条件命中：${esc((rz["防守条件命中"] || []).join("；") || "无")}</div>`;
+  h += `<div class="gate">进攻条件：${(rz["进攻条件"] || []).map(x => `${esc(x["条件"])} ${x["满足"] ? "✓" : "✗"}`).join("；")}</div></div>`;
+  h += cardsSection(t);
+  h += `<h2>恐慌门</h2><div class="card">` + m["恐慌门"].map(g => `<div class="gate">${g["亮灯"] ? tagc("不通过").replace(">不通过<", ">亮灯<") : '<span class="tag 中性">未亮</span>'}<b>${esc(g["名称"])}</b><br><span class="mut">${esc(g["说明"])}</span></div>`).join("") + "</div>";
+  h += `<h2>未来 21 个交易日宏观事件</h2><div class="card">` + ((m["宏观事件_21交易日"] || []).map(e => `<div>${esc(e["日期"])} ${esc(e["事件"])} <span class="mut">第 ${e["第几个交易日"]} 个交易日</span></div>`).join("") || "<span class='mut'>无</span>") + "</div>";
+  h += `<h2>翻面条件（防守 → 恢复买入）</h2><div class="card">` + m["翻面条件"].map(f => `<div class="gate">${f["满足"] ? "✓" : f["满足"] === null ? "?" : "✗"} ${esc(f["条件"])} <span class="mut">现值 ${esc(f["现值"])}</span></div>`).join("") + "</div>";
+  h += `<h2>关键行情</h2><div class="card wrap"><table><tr><th>项目</th><th>收盘</th><th>1日%</th><th>5日%</th><th>距高点%</th></tr>` +
+       m["行情"].map(r => `<tr><td>${esc(r["项目"])}</td><td>${esc(r["收盘"])}</td><td>${esc(r["1日%"])}</td><td>${esc(r["5日%"])}</td><td>${esc(r["距52周高点%"])}</td></tr>`).join("") + "</table></div>";
+  const s = t["统计"];
+  h += `<div class="card mut">体检 ${s["体检只数"]} 只：进入人工深研 ${s["进入人工深研"]}，待补数据 ${s["待补数据"]}，不给买点 ${s["不给买点"]}，恐慌备选 ${s["恐慌备选"]}</div>`;
+  if (D["每日简报结论"]) h += `<h2>雷达每日简报</h2><div class="card">${esc(D["每日简报结论"]["结论"])}<div class="mut">数据日 ${esc(D["每日简报结论"]["数据日"])}</div></div>`;
+  return h;
+}
+
+function cardsSection(t) {
+  const P = t["恐慌日"] || {};
+  let h = `<h2>错杀反弹决策卡 <span class="mut">规则 12 修订</span></h2><div class="card">今天档位：<b>${esc(P["今天档位"] || "—")}</b><br><span class="mut">${esc(P["今天说明"] || "")}</span><br>` +
+    (P["日期"] ? `最近恐慌日 ${esc(P["日期"])}（${esc(P["档位"])}）<br><span class="mut">${esc(P["说明"])}</span>` : `<span class="mut">最近 ${P["回看交易日"] || 5} 个交易日没有标准/史诗级恐慌日 → 轻微，不出决策卡</span>`) + "</div>";
+  const C = t["决策卡"] || [];
+  if (C.length) h += `<div class="card">${C.slice(0, 30).map(rcard).join("")}</div>`;
+  const pr = t["明日预挂"] || {};
+  if ((pr["标准档预挂"] || []).length) h += `<h2>明天开盘前预挂（标准档）</h2><div class="card wrap"><table><tr><th>股票</th><th>收盘限价</th><th>撤单</th><th>股数</th></tr>` +
+    pr["标准档预挂"].map(x => `<tr><td>${esc(x["股票"])}</td><td>${x["限价"]}</td><td>${esc(x["撤单条件"])}</td><td>${x["股数"]}</td></tr>`).join("") + "</table></div>";
+  if ((pr["史诗级预案"] || []).length) h += `<h2>史诗级预案 <span class="mut">开盘前预挂条件单</span></h2><div class="card wrap"><table><tr><th>股票</th><th>触发</th><th>收盘限价</th><th>股数</th></tr>` +
+    pr["史诗级预案"].map(x => `<tr><td>${esc(x["股票"])}</td><td>${esc(x["触发条件"])}</td><td>${x["限价"]}</td><td>${x["股数"]} ${esc(x["备注"])}</td></tr>`).join("") +
+    `</table><div class="gate" style="color:var(--warn)">券商执行未验证：${esc(P["券商执行未验证"] || "")}</div></div>`;
+  const F = t["固定观察池"] || [];
+  if (F.length) h += `<h2>固定观察池 <span class="mut">每天完整复核</span></h2><div class="card wrap"><table><tr><th>股票</th><th>体检</th><th>决策卡</th><th>距高点%</th></tr>` +
+    F.map(f => `<tr><td><b>${esc(f["股票"])}</b></td><td>${esc(f["结论"])}${(f["不通过"] || []).length ? `<br><span class="mut">${esc(f["不通过"].join("、"))}</span>` : ""}</td><td>${esc(f["决策卡"])}</td><td>${esc(f["距52周高点%"])}</td></tr>`).join("") + "</table></div>";
+  return h;
+}
+
+function rcard(c) {
+  const o = c["条件单"] || {}, st = c["状态"];
+  const cls = st === "可人工复核" ? "通过" : st === "已跳高或风险过远" ? "警示" : st === "关键数据不足" ? "未知" : "不通过";
+  const L = (arr, color, mark) => (arr || []).map(x => `<div class="gate" style="color:${color}">${mark} ${esc(x)}</div>`).join("");
+  return `<details class="stock" ${st === "可人工复核" ? "open" : ""}><summary><div class="row"><b>${esc(c["股票"])} <span class="mut">${esc(c["信号日"])} · ${esc(c["恐慌档位"] || "")}</span></b><span class="tag ${cls}">${esc(st)}</span></div>
+    <div class="mut">${esc(c["买入时点"] || "")}</div></summary>
+    ${o["限价"] ? `<div class="gate"><b>${esc(o["开盘前预挂"])}</b><br>${esc(o["订单类型"])}：买 ${o["股数"]} 股（整股，约 ${o["金额约"]} 美元），限价 ${o["限价"]}<br><span class="mut">${esc(o["限价说明"])}</span><br>
+      失效位（恐慌低点）${o["失效位(恐慌低点)"]}（距 ${o["失效位距离%"]}%）· 8% 风控线 ${o["8%风控线"]} · 止损（收盘）${o["止损(收盘)"]}<br><span class="mut">${esc(o["止损说明"])}</span><br>
+      <span style="color:var(--warn)">券商执行未验证：${esc(o["券商执行未验证"])}</span></div>` : ""}
+    ${L(c["排除原因"], "var(--bad)", "✗")}${L(c["数据不足"], "#555", "?")}${L(c["警示"], "var(--warn)", "!")}
+    ${(c["检查"] || []).map(x => `<div class="gate mut">${esc(x)}</div>`).join("")}
+    ${(c["指引"] || []).map(g => `<div class="gate mut">指引 ${esc(g["8-K日期"])}：中值 ${esc(g["指引中值"])}（${esc(g["原文"])}）</div>`).join("")}
+  </details>`;
+}
+
+function stockCard(c, i) {
+  const warn = c["闸门"].filter(g => ["警示", "未知", "人工"].includes(g["结果"]) && !["G2", "G11"].includes(g["编号"])).map(g => g["编号"]);
+  return `<details class="stock"><summary><div class="row"><div><b>${i ? i + ". " : ""}${esc(c["股票"])}</b> <span class="mut">${esc(c["名称"])}</span><br><span class="mut">${esc(c["细分"])}</span></div>
+    <div style="text-align:right">${tagc(verdictCls(c["结论"])).replace(">" + verdictCls(c["结论"]) + "<", ">" + esc(c["结论"]) + "<")}${c["恐慌备选"] ? '<br><span class="tag 人工">恐慌备选</span>' : ""}</div></div>
+    <div class="mut">收盘 ${esc(c["收盘"])}（${esc(c["当日%"])}%） · 距高点 ${esc(c["距52周高点%"])}% · 排序分 ${esc(c["排序分"])}${c["不通过"].length ? " · 不通过：" + esc(c["不通过"].join("、")) : ""}${warn.length ? " · 要看：" + esc(warn.join(" ")) : ""}</div></summary>
+    ${c["闸门"].map(g => `<div class="gate">${tagc(g["结果"])}<b>${esc(g["编号"])} ${esc(g["名称"])}</b> <span class="mut">[${esc(g["规则状态"])}]</span><br><span class="mut">${esc(g["说明"])}</span></div>`).join("")}
+    ${(c["新闻"] || []).length ? `<div class="mut">新闻标题：${c["新闻"].slice(0, 6).map(n => esc(n["时间"] + " " + n["标题"])).join(" ｜ ")}</div>` : ""}
+  </details>`;
+}
+
+function ready() {
+  const t = D["体检"]; if (!t) return "";
+  const r = t["体检"].filter(c => c["恐慌备选"]);
+  return banners(t) + `<div class="card mut">恐慌备选 = 除了“防守环境”和“按今天收盘算的买点纪律”两条以外全部没有不通过，且错杀条件通过。恐慌门一亮就是可评估的试仓对象，仍要过人工三项（多步推演、护城河、证伪条件）。排序方法是 Claude 提案，只排先后、不放行。</div>
+    <div class="card">${r.map((c, i) => stockCard(c, i + 1)).join("") || "<span class='mut'>今天没有</span>"}</div>`;
+}
+
+function all() {
+  const t = D["体检"]; if (!t) return "";
+  const kinds = ["全部", "进入人工深研", "待补数据", "不给买点"];
+  let list = t["体检"].filter(c => filt === "全部" || c["结论"] === filt);
+  if (q) list = list.filter(c => (c["股票"] + c["名称"] + c["细分"]).toLowerCase().includes(q.toLowerCase()));
+  return `<input id="q" placeholder="搜索代码 / 名称 / 细分" value="${esc(q)}">
+    <div class="chips">${kinds.map(k => `<button data-f="${k}" class="${k === filt ? "on" : ""}">${k}</button>`).join("")}</div>
+    <div class="mut">${list.length} 只</div><div class="card">${list.slice(0, 300).map(c => stockCard(c)).join("")}</div>`;
+}
+
+function cases() {
+  const T = D["案例测试"]; if (!T) return "";
+  let h = `<h2>决策卡验收样例 <span class="mut">${esc(T["规则版本"])} · ${esc(T["运行时间"])}</span></h2><div class="card">`;
+  for (const c of T["样例"]) {
+    const a = c["实际"], sim = a["之后"] || {};
+    h += `<details class="stock"><summary><div class="row"><b>${esc(c["编号"])} <span class="mut">${esc(c["输入"]["股票"])} ${esc(c["输入"]["信号日"])}</span></b><span class="tag ${c["通过"] ? "通过" : "不通过"}">${c["通过"] ? "测试通过" : "测试不通过"}</span></div>
+      <div class="mut">期望 ${esc(c["输入"]["期望状态"])} · 实际 ${esc(a["状态"])}</div></summary>
+      ${(c["核对"] || []).map(x => `<div class="gate">${esc(x)}</div>`).join("")}${rcard(a)}
+      ${sim["结果"] ? `<div class="gate"><b>之后：</b>${esc(sim["结果"])}；止损线 ${esc(sim["成交后止损(收盘)"])}；${esc(sim["止损"] || "")}<br>${Object.entries(sim["之后"] || {}).map(([k, v]) => esc(k + " " + v)).join("<br>")}${(sim["盘中碰过不算"] || []).map(x => "<br>" + esc(x)).join("")}</div>` : ""}
+    </details>`;
+  }
+  h += "</div>";
+  for (const o of (T["档位回放"] || [])) {
+    h += `<h2>${esc(o["日期"])} · ${esc(o["档位"])}</h2><div class="card"><div class="mut">${esc(o["说明"])}</div>${o["标准档说明"] ? `<div class="mut">${esc(o["标准档说明"])}</div>` : ""}
+      <div class="gate"><b>收盘选出（可人工复核）${o["当天收盘选出"].length} 只</b></div>` +
+      o["当天收盘选出"].map(r => `<div class="gate">${esc(r["股票"])} ${esc(r["信号日"])} · ${esc(r["之后"] ? r["之后"]["结果"] : "")}<br><span class="mut">${esc(Object.values((r["之后"] || {})["之后"] || {}).join("；"))}</span></div>`).join("") +
+      `<details><summary class="mut">全部出卡 ${o["全部卡"].length} 只</summary>${o["全部卡"].map(r => `<div class="gate mut">${esc(r["股票"])} ${esc(r["状态"])}：${esc((r["原因"] || []).join("；"))}</div>`).join("")}</details></div>`;
+  }
+  return h;
+}
+
+function replay() {
+  const R = D["回放"]; if (!R) return cases() || "<div class='card'>还没有回放结果</div>";
+  let h = cases() + `<div class="card mut">历史投降日回放：工具的价格面条件当天收盘会挑出哪些票、按收盘买之后 1/5/10 个交易日的表现。只用价格（财务、预期、新闻当时没存）。样本只有几天，不能证明有效。</div>`;
+  for (const o of R) {
+    if (o["错误"]) { h += `<div class="card">${esc(o["日期"])}：${esc(o["错误"])}</div>`; continue; }
+    h += `<h2>${esc(o["日期"])} · 环境 ${esc(o["环境"])}</h2><div class="card">` +
+      o["恐慌门"].map(g => `<div class="gate">${g[1] ? '<span class="tag 不通过">亮灯</span>' : '<span class="tag 中性">未亮</span>'}${esc(g[0])}</div>`).join("") +
+      `<div class="mut">QQQ 之后：T+1 ${esc(o["QQQ后续%"]["T+1"])}%，T+5 ${esc(o["QQQ后续%"]["T+5"])}%，T+10 ${esc(o["QQQ后续%"]["T+10"])}%</div>
+      <div class="wrap"><table><tr><th>组</th><th>只数</th><th>T+1 均</th><th>T+5 均</th><th>T+5 上涨%</th><th>T+10 均</th></tr>` +
+      o["分组"].map(g => `<tr><td>${esc(g["组"])}</td><td>${g["只数"]}</td><td>${esc(g["T+1 平均%"])}</td><td>${esc(g["T+5 平均%"])}</td><td>${esc(g["T+5 上涨比例%"])}</td><td>${esc(g["T+10 平均%"])}</td></tr>`).join("") +
+      `</table></div></div>`;
+  }
+  return h;
+}
+
+function more() {
+  const rows = D["作战表"] || [];
+  let h = D["作战表隐藏"] ? `<h2>持仓 / 作战表</h2><div class="card alert">${esc(D["作战表隐藏"])}</div>` : "";
+  if (rows.length) h += `<h2>交易作战表</h2><div class="card">` + rows.map(r => `<details class="stock"><summary><div class="row"><b>${esc(r["股票"])}</b><span class="tag ${r["类型"] === "持仓" ? "通过" : "中性"}">${esc(r["类型"])} · ${esc(r["状态"])}</span></div>
+    <div class="mut">止损 ${esc(r["止损(收盘)"])} · 买入 ${esc(r["买入区间或触发价"])} · 更新 ${esc(r["最后更新"])}</div></summary>
+    ${Object.entries(r).map(([k, v]) => v && v !== "—" ? `<div class="gate"><b>${esc(k)}</b>：${esc(v)}</div>` : "").join("")}</details>`).join("") + "</div>";
+  const R = D["规则"];
+  if (R) {
+    h += `<h2>规则条件表 <span class="mut">${esc(R["版本"])}</span></h2><div class="card mut">${esc(R["说明"])}</div><div class="card">` +
+      R["个股闸门"].map(g => `<div class="gate"><b>${esc(g["编号"])} ${esc(g["名称"])}</b> <span class="mut">[${esc(g["状态"])}]</span><br>${esc(g["规则"])}</div>`).join("") + "</div>";
+    h += `<div class="card"><b>草案（不作门槛）</b><br>${(R["草案_不作门槛"] || []).map(esc).join("<br>")}</div>`;
+  }
+  h += `<div class="card mut">数据生成 ${esc(D["生成时间"])} · 体检文件 ${esc(D["体检文件"])}<br>这是筛选和提醒工具，不下单、不连券商。</div>`;
+  return h;
+}
+
+function render() {
+  const t = D["体检"];
+  $("#sub").textContent = t ? `数据日 ${t["数据日"]} · 更新 ${D._更新 || ""}` : "";
+  $("#view").innerHTML = ({home, ready, all, replay, more})[tab]();
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.t === tab));
+  const qi = $("#q");
+  if (qi) qi.oninput = e => { q = e.target.value; const pos = e.target.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos); };
+  document.querySelectorAll(".chips button").forEach(b => b.onclick = () => { filt = b.dataset.f; render(); });
+}
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); window.scrollTo(0, 0); });
+$("#go").onclick = () => unlock($("#pw").value, false);
+$("#pw").onkeydown = e => { if (e.key === "Enter") unlock($("#pw").value, false); };
+$("#lockbtn").onclick = () => { localStorage.removeItem("pw"); D = null; $("#app").classList.add("hidden"); $("#lock").classList.remove("hidden"); $("#pw").value = ""; $("#msg").textContent = "已锁定，本机不再记住密码"; };
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+const saved = localStorage.getItem("pw");
+if (saved) unlock(saved, true);
+</script>
+</body>
+</html>
